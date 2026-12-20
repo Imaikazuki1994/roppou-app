@@ -1,0 +1,4 @@
+# e-Gov から取った元データ（約67MB）。tools/fetch_laws.py でいつでも取り直せるので載せない
+data/laws/
+__pycache__/
+.claude/
