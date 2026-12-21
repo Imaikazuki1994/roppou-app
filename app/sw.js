@@ -2,7 +2,7 @@
 // ・アプリ本体：手元の控えをすぐ返し、裏で新しい版を取って差し替える
 // ・法令データ（data/<ID>.json?v=取得日）：一度取ったら控えを使う。改正で取得日が変わると別の URL になる
 // ・一覧（data/index.json）：まずネットで新しいものを取り、だめなら控えを使う
-const SHELL = 'roppou-shell-v3';
+const SHELL = 'roppou-shell-v4';
 const DATA = 'roppou-data';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 

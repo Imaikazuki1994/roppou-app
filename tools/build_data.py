@@ -10,6 +10,7 @@
   種類: h=編章節 a=条 p=項 i=号 s=号の細分 n=表など
   本文中のリンク: \u0001法令ID|条|項|号\u0002見える文字\u0003
 """
+import hashlib
 import json
 import sys
 from datetime import date
@@ -69,7 +70,8 @@ def main():
         size = len(body.encode("utf-8"))
         arts = sum(1 for r in law["rows"] if r[0] == "a")
         index.append({"id": law["id"], "title": law["title"], "group": group_of(law["title"]),
-                      "num": law["num"], "enf": law["enf"], "fetched": law["fetched"], "size": size})
+                      "num": law["num"], "enf": law["enf"], "fetched": law["fetched"], "size": size,
+                      "v": hashlib.sha1(body.encode("utf-8")).hexdigest()[:10]})
         print(f"{law['title']}: 条 {arts}・リンク {links}・{size // 1024}KB")
     (OUT / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"合計 {sum(x['size'] for x in index) / 1024 / 1024:.1f}MB")

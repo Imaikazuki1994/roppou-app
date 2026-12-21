@@ -125,3 +125,4 @@ ul.list li a.ts { padding-left: 18px; }
 details.rel { margin-top: 24px; }
 details.rel summary { font-weight: 600; color: var(--accent); padding: 8px 0; cursor: pointer; }
 ul.list.rel li a { font-size: 15px; }
+.law .para, .law .item, .law .sub { white-space: pre-line; }

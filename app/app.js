@@ -18,6 +18,8 @@ const state = { index: null, laws: new Map(), loading: new Map(), tmap: null };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const href = (id, art, para, item) => `#/law/${id}/${encodeURIComponent(art)}` + (para ? `/${para}` + (item ? `/${item}` : '') : '');
 const isTs = (m) => m && m.kind === 'tsutatsu';
+const isCase = (m) => m && m.kind === 'case';
+const isDoc = (m) => isTs(m) || isCase(m); // 法令以外（通達・判例・裁決）
 const plain = (t) => (t || '').replace(LINK, '$2');
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -59,7 +61,7 @@ async function loadIndex() {
   return state.index;
 }
 const meta = (id) => state.index.find((x) => x.id === id);
-const dataUrl = (m) => `data/${m.id}.json?v=${m.fetched}`;
+const dataUrl = (m) => `data/${m.id}.json?v=${m.v || m.fetched}`; // v は中身から作る版。中身が変わると別の URL になる
 
 function loadLaw(id) {
   if (state.laws.has(id)) return Promise.resolve(state.laws.get(id));
@@ -77,16 +79,16 @@ function loadLaw(id) {
 // 法令の条 → 関係する通達（tsutatsu_map.json）。通達の取得日が変わると別の URL になる
 async function loadTmap() {
   if (state.tmap) return state.tmap;
-  const ts = state.index.filter(isTs);
+  const ts = state.index.filter(isDoc);
   if (!ts.length) return (state.tmap = {});
-  const v = ts.map((m) => m.fetched).sort().pop();
+  const v = state.index[0].mapv || ts.map((m) => m.fetched).sort().pop();
   try {
-    const r = await fetch(`data/tsutatsu_map.json?v=${v}`);
+    const r = await fetch(tmapUrl());
     state.tmap = r.ok ? await r.json() : {};
   } catch { state.tmap = {}; }
   return state.tmap;
 }
-const tmapUrl = () => `data/tsutatsu_map.json?v=${state.index.filter(isTs).map((m) => m.fetched).sort().pop()}`;
+const tmapUrl = () => `data/tsutatsu_map.json?v=${state.index[0].mapv || state.index.filter(isDoc).map((m) => m.fetched).sort().pop()}`;
 
 // 条ごとの行の範囲と、属する編・章・節を前もって作る
 function prepare(law) {
@@ -156,7 +158,7 @@ async function saveAll(btn, status) {
     await fetch(dataUrl(m));
     n++;
   }
-  if (state.index.some(isTs)) await fetch(tmapUrl()).catch(() => {});
+  if (state.index.some(isDoc)) await fetch(tmapUrl()).catch(() => {});
   await pruneOld();
   status.textContent = `保存済み ${await savedCount()}/${state.index.length}。電波がなくても読めます。`;
   btn.disabled = false;
@@ -166,7 +168,7 @@ async function pruneOld() {
   if (!('caches' in window)) return;
   const c = await caches.open(DATA_CACHE);
   const keep = new Set(state.index.map((m) => new URL(dataUrl(m), location.href).href));
-  if (state.index.some(isTs)) keep.add(new URL(tmapUrl(), location.href).href);
+  if (state.index.some(isDoc)) keep.add(new URL(tmapUrl(), location.href).href);
   for (const req of await c.keys()) {
     if (/\/data\/[^/]+\.json\?v=/.test(req.url) && !keep.has(req.url)) await c.delete(req);
   }
@@ -183,22 +185,23 @@ async function showHome() {
   }
   const bm = getBm();
   main.innerHTML = `
-    <form class="search" id="f"><input id="q" type="search" placeholder="全法令・通達から検索" enterkeyhint="search"><button class="btn primary">検索</button></form>
+    <form class="search" id="f"><input id="q" type="search" placeholder="法令・通達・判例から検索" enterkeyhint="search"><button class="btn primary">検索</button></form>
     <h2>ブックマーク</h2>
     ${bm.length ? `<ul class="list" id="bm">${bm.map((b, i) => `
       <li><a href="${href(b.id, b.art)}">${esc(b.title)} ${esc(b.label)}<span class="sub">${esc(b.caption)}</span></a>
       <button class="x" data-i="${i}" aria-label="外す">×</button></li>`).join('')}</ul>`
       : '<p class="muted">条文の画面の ☆ で登録できます。</p>'}
     ${groups.map((g) => `<h2>${esc(g.name)}</h2><ul class="list">${g.laws.map((m) => `
-      <li><a href="#/law/${m.id}" class="${isTs(m) ? 'ts' : ''}">${esc(m.title)}<span class="sub">${isTs(m) ? `通達・取得日 ${esc(m.fetched)}` : `施行日 ${esc(m.enf)}`}</span></a></li>`).join('')}</ul>`).join('')}
+      <li><a href="#/law/${m.id}" class="${isTs(m) ? 'ts' : ''}">${esc(m.title)}<span class="sub">${isDoc(m) ? `${isTs(m) ? '通達' : '要旨'}・取得日 ${esc(m.fetched)}` : `施行日 ${esc(m.enf)}`}</span></a></li>`).join('')}</ul>`).join('')}
     <h2>オフライン</h2>
-    <div class="row"><button class="btn" id="save">全法令・通達を端末に保存（約${Math.round(state.index.reduce((s, m) => s + m.size, 0) / 1048576)}MB）</button></div>
+    <div class="row"><button class="btn" id="save">全部を端末に保存（約${Math.round(state.index.reduce((s, m) => s + m.size, 0) / 1048576)}MB）</button></div>
     <p class="muted" id="savestat"></p>
     <h2>ブックマークの控え</h2>
     <div class="row"><button class="btn" id="exp">書き出す</button><label class="btn">読み込む<input type="file" id="imp" accept="application/json,.json" hidden></label></div>
     <p class="muted" id="impstat"></p>
     <p class="meta">出典：法令は e-Gov法令検索（デジタル庁）。データ取得日 ${esc(state.index[0]?.fetched)}。附則・別表は未収録。<br>
     通達は国税庁ホームページ（<a href="https://www.nta.go.jp/law/tsutatsu/menu.htm" target="_blank" rel="noopener">法令解釈通達</a>）を加工して作成。<br>
+    裁決は国税不服審判所ホームページ（<a href="https://www.kfs.go.jp/service/MP/index.html" target="_blank" rel="noopener">公表裁決事例要旨</a>）、判例は<a href="https://www.courts.go.jp/hanrei/search2/index.html" target="_blank" rel="noopener">裁判所ウェブサイト</a>の要旨を加工して作成。全文は各事例の原文リンクから。<br>
     このアプリは参考用です。最終確認は <a href="https://laws.e-gov.go.jp/" target="_blank" rel="noopener">e-Gov法令検索</a> の原文で行ってください。</p>`;
   $('#f').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -248,14 +251,15 @@ async function showToc(id) {
     if (r[0] === 'h') parts.push(`<div class="h l${r[7]}">${esc(r[4])}</div>`);
     else if (r[0] === 'a') parts.push(`<a class="art" href="${href(id, r[1])}">${esc(r[4])} <span class="cap">${esc(r[5])}</span></a>`);
   }
-  const ts = isTs(law);
+  const ts = isDoc(law);
+  const cs = isCase(law);
   main.innerHTML = `
-    <form class="jumpbox" id="j"><input class="jump" id="jn" inputmode="text" placeholder="${ts ? '通達番号へ移動（例：19の2-1）' : '条番号へ移動（例：19の2）'}"><button class="btn">移動</button></form>
-    <div class="row"><a class="btn" href="#/search//${id}">${ts ? 'この通達内を検索' : 'この法令内を検索'}</a></div>
-    <p class="muted">${ts ? `国税庁 法令解釈通達・取得日 ${esc(law.fetched)}・${law.arts.length}件・<a href="${esc(law.src)}" target="_blank" rel="noopener">原文</a>`
+    ${cs ? '' : `<form class="jumpbox" id="j"><input class="jump" id="jn" inputmode="text" placeholder="${ts ? '通達番号へ移動（例：19の2-1）' : '条番号へ移動（例：19の2）'}"><button class="btn">移動</button></form>`}
+    <div class="row"><a class="btn" href="#/search//${id}">${cs ? 'この中を検索' : ts ? 'この通達内を検索' : 'この法令内を検索'}</a></div>
+    <p class="muted">${ts ? `${cs ? '要旨' : '国税庁 法令解釈通達'}・取得日 ${esc(law.fetched)}・${law.arts.length}件・<a href="${esc(law.src)}" target="_blank" rel="noopener">原文</a>`
       : `${esc(law.num)}・施行日 ${esc(law.enf)}・${law.arts.length}条`}</p>
     <div class="toc">${parts.join('')}</div>`;
-  $('#j').addEventListener('submit', (e) => {
+  $('#j')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const a = ts ? findTsNo(law, $('#jn').value) : parseArtNo($('#jn').value);
     if (a && law.artIndex.has(a)) location.hash = href(id, a);
@@ -289,7 +293,8 @@ async function showArticle(id, art, para, item) {
       body.push(`<div class="tbl"><table>${cells.map((row) => `<tr>${row.map((c) => `<td>${esc(c).replace(/\n/g, '<br>')}</td>`).join('')}</tr>`).join('')}</table></div>`);
     } else if (k === 'n') {
       const src = r[8] || `https://laws.e-gov.go.jp/law/${id}`;
-      body.push(`<div class="note">（ここに${esc(label)}があります。<a href="${esc(src)}" target="_blank" rel="noopener">原文で確認</a>）</div>`);
+      if (isCase(law)) body.push(`<div class="note"><a href="${esc(src)}" target="_blank" rel="noopener">${esc(label)}を開く</a></div>`);
+      else body.push(`<div class="note">（ここに${esc(label)}があります。<a href="${esc(src)}" target="_blank" rel="noopener">原文で確認</a>）</div>`);
     }
   }
   const prev = law.arts[idx - 1];
@@ -305,11 +310,13 @@ async function showArticle(id, art, para, item) {
       <a class="${next ? '' : 'disabled'}" href="${next ? href(id, next.art) : '#'}">${next ? esc(next.label) : ''} ›</a>
     </nav>
     <div id="related"></div>
-    ${isTs(law) ? `<p class="meta">出典：国税庁ホームページ（<a href="${esc(law.rows[a.row][8] || law.src)}" target="_blank" rel="noopener">この通達の原文</a>）を加工して作成。データ取得日 ${esc(law.fetched)}<br>
+    ${isCase(law) ? `<p class="meta">出典：${law.id === 'C-hanrei' ? '裁判所ウェブサイト' : '国税不服審判所ホームページ'}（<a href="${esc(law.rows[a.row][8] || law.src)}" target="_blank" rel="noopener">${law.id === 'C-hanrei' ? 'この判例の詳細' : 'この裁決の原文'}</a>）を加工して作成。データ取得日 ${esc(law.fetched)}<br>
+    要旨は参考用。判断の前提となった事実や改正前の条文かどうかは、原文で確認してください。</p>`
+    : isTs(law) ? `<p class="meta">出典：国税庁ホームページ（<a href="${esc(law.rows[a.row][8] || law.src)}" target="_blank" rel="noopener">この通達の原文</a>）を加工して作成。データ取得日 ${esc(law.fetched)}<br>
     参考用。最終確認は国税庁ホームページの原文で。</p>`
     : `<p class="meta">${esc(law.num)}・施行日 ${esc(law.enf)}・データ取得日 ${esc(law.fetched)}<br>
     参考用。最終確認は <a href="https://laws.e-gov.go.jp/law/${id}" target="_blank" rel="noopener">e-Gov法令検索の原文</a> で。</p>`}`;
-  if (!isTs(law)) showRelated(id, art);
+  if (!isDoc(law)) showRelated(id, art);
   $('#star').addEventListener('click', (e) => {
     const on = toggleBm(law, a);
     e.target.classList.toggle('on', on);
@@ -330,10 +337,15 @@ async function showRelated(id, art) {
   const list = ((await loadTmap())[id] || {})[art];
   const box = $('#related');
   if (!list || !box) return;
-  const names = Object.fromEntries(state.index.filter(isTs).map((m) => [m.id, m.title]));
+  const names = Object.fromEntries(state.index.filter(isDoc).map((m) => [m.id, m.title]));
+  const ts = list.filter(([tid]) => !tid.startsWith('C-'));
+  const cs = list.filter(([tid]) => tid.startsWith('C-'));
   // 件数が多い条（措置法69条の4など）は畳んでおく
-  box.innerHTML = `<details class="rel" ${list.length <= 8 ? 'open' : ''}><summary>関係する通達（${list.length}件）</summary><ul class="list rel">${list.map(([tid, key, label, cap]) =>
-    `<li><a href="${href(tid, key)}">${esc(label)} ${esc(cap)}<span class="sub">${esc(names[tid] || '')}</span></a></li>`).join('')}</ul></details>`;
+  const block = (title, items, caseStyle) => items.length ? `<details class="rel" ${items.length <= 8 ? 'open' : ''}><summary>${title}（${items.length}件）</summary><ul class="list rel">${items.map(([tid, key, label, cap]) =>
+    caseStyle
+      ? `<li><a href="${href(tid, key)}">${esc(cap)}<span class="sub">${esc(label)}${tid === 'C-hanrei' ? '' : '・審判所'}</span></a></li>`
+      : `<li><a href="${href(tid, key)}">${esc(label)} ${esc(cap)}<span class="sub">${esc(names[tid] || '')}</span></a></li>`).join('')}</ul></details>` : '';
+  box.innerHTML = block('関係する通達', ts, false) + block('関係する判例・裁決', cs, true);
 }
 
 // ---------- 画面: 検索 ----------
@@ -341,7 +353,7 @@ const KIND_LABEL = { p: '項', i: '号', s: '号' };
 function whereLabel(law, r) {
   const a = law.arts[law.artIndex.get(r[1])];
   let s = a ? a.label : '';
-  if (isTs(law)) return s;
+  if (isDoc(law)) return s + (isCase(law) && law.arts[law.artIndex.get(r[1])]?.caption ? ' ' + law.arts[law.artIndex.get(r[1])].caption.slice(0, 30) : '');
   if (r[2] && r[2] !== '1') s += `第${r[2]}項`;
   if (r[3]) s += `第${r[3].replace(/_/g, 'の')}号`;
   return s;
@@ -352,7 +364,7 @@ async function showSearch(q, scope) {
   scope = scope || 'all';
   main.innerHTML = `
     <form class="search" id="f"><input id="q" type="search" value="${esc(q)}" placeholder="語句（空白で区切ると両方を含む）" enterkeyhint="search"></form>
-    <form class="search"><select id="scope"><option value="all">全法令・通達</option>${state.index.map((m) => `<option value="${m.id}" ${m.id === scope ? 'selected' : ''}>${esc(m.title)}</option>`).join('')}</select>
+    <form class="search"><select id="scope"><option value="all">すべて</option>${state.index.map((m) => `<option value="${m.id}" ${m.id === scope ? 'selected' : ''}>${esc(m.title)}</option>`).join('')}</select>
     <button class="btn primary" id="go">検索</button></form>
     <div id="res"></div>`;
   const submit = (e) => {

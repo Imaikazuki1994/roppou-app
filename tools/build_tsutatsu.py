@@ -11,6 +11,7 @@
   種類 t は表（本文に [[セル,...],...] の JSON）、n は図など原文で見るもの
 出典：国税庁ホームページ（各ページの URL）を加工して作成。
 """
+import hashlib
 import html
 import json
 import re
@@ -329,6 +330,9 @@ def link_text(text, conf, names, art_keys, self_id):
             art = h(m.group(2)) + "".join("_" + x for x in re.findall(NUM, h(m.group(3) or "")))
             para, item = h(m.group(4)) or "", h(m.group(5)) or ""
             stripped = re.sub(r"[（(][^（）()]*[)）]$", "", before)
+            if re.search(r"[（(][^（）()]*(改正前|改正後)[^（）()]*[)）]$", before):
+                last = None  # 「（…による改正前のもの）第35条」は今の条番号と合うとは限らないので結ばない
+                continue
             w = WORD.search(stripped)
             word = w.group(1) if w else ""
             if word.endswith("同法") and last:
@@ -423,10 +427,14 @@ def main():
         (OUT / f"{conf['id']}.json").write_text(body, encoding="utf-8")
         base = law_index.get(base_id, {})
         index.append({"id": conf["id"], "title": conf["title"], "group": base.get("group", "その他"), "kind": "tsutatsu",
-                      "num": doc["num"], "enf": "", "fetched": fetched, "size": len(body.encode("utf-8")), "src": conf["index"]})
+                      "num": doc["num"], "enf": "", "fetched": fetched, "size": len(body.encode("utf-8")), "src": conf["index"],
+                      "v": hashlib.sha1(body.encode("utf-8")).hexdigest()[:10]})
         arts = sum(1 for r in rows if r[0] == "a")
         print(f"{conf['title']}: {arts}件・リンク {nlinks}・{len(body.encode('utf-8')) // 1024}KB")
-    (OUT / "tsutatsu_map.json").write_text(json.dumps(rmap, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    mbody = json.dumps(rmap, ensure_ascii=False, separators=(",", ":"))
+    (OUT / "tsutatsu_map.json").write_text(mbody, encoding="utf-8")
+    for x in index:  # 逆引き表の版（中身が変わると URL が変わり、端末の控えが入れ替わる）
+        x["mapv"] = hashlib.sha1(mbody.encode("utf-8")).hexdigest()[:10]
     (OUT / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1), encoding="utf-8")
     print("逆引き:", {k: sum(len(v) for v in m.values()) for k, m in rmap.items()})
 
