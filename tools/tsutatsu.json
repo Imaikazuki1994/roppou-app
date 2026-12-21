@@ -1,0 +1,43 @@
+[
+  {
+    "id": "T-sozoku-kihon",
+    "title": "相続税法基本通達",
+    "index": "https://www.nta.go.jp/law/tsutatsu/kihon/sisan/sozoku2/01.htm",
+    "base": "相続税法",
+    "aliases": {"法": "相続税法", "法施行令": "相続税法施行令", "令": "相続税法施行令", "法施行規則": "相続税法施行規則", "規則": "相続税法施行規則", "規": "相続税法施行規則", "所法": "所得税法", "所令": "所得税法施行令",
+                "措置法": "租税特別措置法", "措置法令": "租税特別措置法施行令", "措置法規則": "租税特別措置法施行規則", "通則法": "国税通則法"}
+  },
+  {
+    "id": "T-hyoka-kihon",
+    "title": "財産評価基本通達",
+    "index": "https://www.nta.go.jp/law/tsutatsu/kihon/sisan/hyoka_new/01.htm",
+    "base": "相続税法",
+    "aliases": {"法": "相続税法", "相続税法施行令": "相続税法施行令", "措置法": "租税特別措置法", "措置法令": "租税特別措置法施行令", "措置法規則": "租税特別措置法施行規則"},
+    "no_article_map": true,
+    "anchor_number": true
+  },
+  {
+    "id": "T-sozoku-sochi",
+    "title": "租税特別措置法（相続税法の特例関係）の取扱いについて",
+    "index": "https://www.nta.go.jp/law/tsutatsu/kobetsu/sozoku/sochiho/080708/01.htm",
+    "base": "租税特別措置法",
+    "aliases": {"措置法": "租税特別措置法", "措置法令": "租税特別措置法施行令", "措置法規則": "租税特別措置法施行規則", "法": "租税特別措置法",
+                "令": "租税特別措置法施行令", "規則": "租税特別措置法施行規則", "相続税法施行令": "相続税法施行令", "通則法": "国税通則法"}
+  },
+  {
+    "id": "T-shotoku-kihon",
+    "title": "所得税基本通達",
+    "index": "https://www.nta.go.jp/law/tsutatsu/kihon/shotoku/01.htm",
+    "base": "所得税法",
+    "aliases": {"法": "所得税法", "令": "所得税法施行令", "規則": "所得税法施行規則", "措置法": "租税特別措置法", "措置法令": "租税特別措置法施行令",
+                "措置法規則": "租税特別措置法施行規則", "通則法": "国税通則法", "通則令": "国税通則法施行令"}
+  },
+  {
+    "id": "T-tsusoku-kihon",
+    "title": "国税通則法基本通達（徴収部関係）",
+    "index": "https://www.nta.go.jp/law/tsutatsu/kihon/tsusoku/mokuji.htm",
+    "base": "国税通則法",
+    "per_article": true,
+    "aliases": {"法": "国税通則法", "令": "国税通則法施行令", "規則": "国税通則法施行規則", "措置法": "租税特別措置法"}
+  }
+]

@@ -116,3 +116,12 @@ mark { background: var(--mark); color: inherit; border-radius: 2px; }
 .hit .snip { font-family: var(--law-font); font-size: 15px; }
 .lawgroup { margin-top: 18px; font-weight: 600; color: var(--accent); }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+/* 通達 */
+ul.list li a.ts { padding-left: 18px; }
+.law .tbl { overflow-x: auto; margin: 6px 0; }
+.law table { border-collapse: collapse; font-size: 13px; font-family: inherit; }
+.law td { border: 1px solid var(--line); padding: 4px 6px; vertical-align: top; min-width: 3em; }
+details.rel { margin-top: 24px; }
+details.rel summary { font-weight: 600; color: var(--accent); padding: 8px 0; cursor: pointer; }
+ul.list.rel li a { font-size: 15px; }
